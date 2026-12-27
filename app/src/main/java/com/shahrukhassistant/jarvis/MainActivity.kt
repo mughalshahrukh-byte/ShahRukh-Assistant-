@@ -1,3 +1,4 @@
+
 package com.shahrukhassistant.jarvis
 
 import android.app.Activity
@@ -5,117 +6,92 @@ import android.os.Bundle
 import android.content.Intent
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
-import android.view.Gravity
-import android.view.View
 import android.widget.*
 import android.graphics.Color
+import android.view.Gravity
 import java.util.Locale
 
-class MainActivity : Activity(), TextToSpeech.OnInitListener {
+class MainActivity : Activity() {
 
+    private var tts: TextToSpeech? = null
     private lateinit var responseText: TextView
     private lateinit var commandInput: EditText
-    private lateinit var speech: TextToSpeech
-
-    private var speechReady = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        speech = TextToSpeech(this, this)
+        window.statusBarColor = Color.rgb(5, 12, 25)
+        window.navigationBarColor = Color.BLACK
+
+        tts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                tts?.language = Locale.US
+            }
+        }
 
         val layout = LinearLayout(this)
         layout.orientation = LinearLayout.VERTICAL
         layout.gravity = Gravity.CENTER
-        layout.setPadding(30, 40, 30, 30)
-        layout.setBackgroundColor(Color.rgb(8, 15, 30))
+        layout.setPadding(28, 35, 28, 35)
+        layout.setBackgroundColor(Color.rgb(5, 12, 25))
 
         val title = TextView(this)
         title.text = "SHAHRUKH ASSISTANT"
         title.textSize = 27f
-        title.setTextColor(Color.CYAN)
         title.gravity = Gravity.CENTER
-        title.setPadding(0, 30, 0, 5)
+        title.setTextColor(Color.CYAN)
 
         val subtitle = TextView(this)
-        subtitle.text = "POWERED BY JARVIS AI"
-        subtitle.textSize = 15f
-        subtitle.setTextColor(Color.WHITE)
+        subtitle.text = "J.A.R.V.I.S"
+        subtitle.textSize = 20f
         subtitle.gravity = Gravity.CENTER
-
-        val status = TextView(this)
-        status.text = "\n● JARVIS SYSTEM ONLINE"
-        status.textSize = 14f
-        status.setTextColor(Color.GREEN)
-        status.gravity = Gravity.CENTER
+        subtitle.setTextColor(Color.WHITE)
 
         responseText = TextView(this)
-        responseText.text =
-            "\nHello Shahrukh!\n\nI am your personal AI assistant.\n\nHow can I help you today?"
+        responseText.text = "SYSTEM ONLINE\nHow can I help you?"
         responseText.textSize = 18f
-        responseText.setTextColor(Color.WHITE)
         responseText.gravity = Gravity.CENTER
-        responseText.setPadding(10, 60, 10, 60)
+        responseText.setTextColor(Color.CYAN)
+        responseText.setPadding(10, 45, 10, 45)
 
         commandInput = EditText(this)
-        commandInput.hint = "Type your command..."
+        commandInput.hint = "Enter your command..."
         commandInput.setHintTextColor(Color.GRAY)
         commandInput.setTextColor(Color.WHITE)
-        commandInput.textSize = 16f
         commandInput.setSingleLine(true)
 
-        val speakButton = Button(this)
-        speakButton.text = "🎤 SPEAK TO JARVIS"
+        val voiceButton = Button(this)
+        voiceButton.text = "🎙 TALK TO JARVIS"
+
+        voiceButton.setOnClickListener {
+            startListening()
+        }
 
         val sendButton = Button(this)
         sendButton.text = "SEND COMMAND"
 
+        sendButton.setOnClickListener {
+            val command = commandInput.text.toString().trim()
+            if (command.isNotEmpty()) {
+                processCommand(command)
+            }
+        }
+
         layout.addView(title)
         layout.addView(subtitle)
-        layout.addView(status)
         layout.addView(responseText)
-
-        layout.addView(
-            commandInput,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
-
-        layout.addView(speakButton)
+        layout.addView(commandInput)
+        layout.addView(voiceButton)
         layout.addView(sendButton)
 
         setContentView(layout)
-
-        sendButton.setOnClickListener {
-            processCommand(commandInput.text.toString())
-        }
-
-        speakButton.setOnClickListener {
-            startVoiceRecognition()
-        }
     }
 
-    private fun processCommand(command: String) {
-
-        if (command.isBlank()) {
-            responseText.text = "Please give me a command, Shahrukh."
-            return
-        }
-
-        responseText.text =
-            "JARVIS RECEIVED YOUR COMMAND:\n\n$command\n\nAI connection will be added in future versions."
-
-        speak(responseText.text.toString())
-
-        commandInput.text.clear()
-    }
-
-    private fun startVoiceRecognition() {
-
+    private fun startListening() {
         try {
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            val intent = Intent(
+                RecognizerIntent.ACTION_RECOGNIZE_SPEECH
+            )
 
             intent.putExtra(
                 RecognizerIntent.EXTRA_LANGUAGE_MODEL,
@@ -129,14 +105,14 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
             intent.putExtra(
                 RecognizerIntent.EXTRA_PROMPT,
-                "Speak to Shahrukh Assistant"
+                "Speak to JARVIS"
             )
 
             startActivityForResult(intent, 100)
 
         } catch (e: Exception) {
             responseText.text =
-                "Voice recognition is not available on this device."
+                "Voice recognition is not available."
         }
     }
 
@@ -147,50 +123,61 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     ) {
         super.onActivityResult(requestCode, resultCode, data)
 
-        if (requestCode == 100 && resultCode == RESULT_OK) {
+        if (requestCode == 100 &&
+            resultCode == RESULT_OK) {
 
-            val results =
-                data?.getStringArrayListExtra(
-                    RecognizerIntent.EXTRA_RESULTS
-                )
+            val results = data?.getStringArrayListExtra(
+                RecognizerIntent.EXTRA_RESULTS
+            )
 
-            val spokenText = results?.firstOrNull()
+            val command = results?.firstOrNull()
 
-            if (!spokenText.isNullOrBlank()) {
-                commandInput.setText(spokenText)
-                processCommand(spokenText)
+            if (!command.isNullOrEmpty()) {
+                commandInput.setText(command)
+                processCommand(command)
             }
         }
     }
 
-    override fun onInit(status: Int) {
+    private fun processCommand(command: String) {
+        responseText.text = "YOU SAID:\n$command"
 
-        if (status == TextToSpeech.SUCCESS) {
-            val result = speech.setLanguage(Locale("ur", "PK"))
+        val reply = when {
+            command.contains("hello", true) ||
+            command.contains("salam", true) ->
+                "Assalamualaikum. I am JARVIS. How can I help you?"
 
-            speechReady =
-                result != TextToSpeech.LANG_MISSING_DATA &&
-                result != TextToSpeech.LANG_NOT_SUPPORTED
+            command.contains("your name", true) ->
+                "I am Shahrukh Assistant, your personal JARVIS."
+
+            command.contains("time", true) ->
+                "The time is ${
+                    java.text.SimpleDateFormat(
+                        "hh:mm a",
+                        Locale.getDefault()
+                    ).format(java.util.Date())
+                }"
+
+            command.contains("help", true) ->
+                "I am ready to assist you."
+
+            else ->
+                "Command received. AI connection will be added in the next version."
         }
-    }
 
-    private fun speak(message: String) {
+        responseText.text = reply
 
-        if (speechReady) {
-            speech.speak(
-                message,
-                TextToSpeech.QUEUE_FLUSH,
-                null,
-                "JARVIS_RESPONSE"
-            )
-        }
+        tts?.speak(
+            reply,
+            TextToSpeech.QUEUE_FLUSH,
+            null,
+            "jarvis_reply"
+        )
     }
 
     override fun onDestroy() {
-        if (::speech.isInitialized) {
-            speech.stop()
-            speech.shutdown()
-        }
+        tts?.stop()
+        tts?.shutdown()
         super.onDestroy()
     }
 }
